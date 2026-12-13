@@ -32,6 +32,7 @@ const IC = {
   check: '<path d="M20 6L9 17l-5-5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/>',
+  megaphone: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>',
   mapPin: '<path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
@@ -142,6 +143,7 @@ const ROUTES = {
   leads: ['Leads', () => vLeads(), 'users'],
   calls: ['Calls', () => vCalls(), 'phone'],
   find: ['Find leads', () => vFind(), 'search'],
+  ads: ['Facebook Ads', () => vAds(), 'megaphone'],
   analytics: ['Analytics', () => vAnalytics(), 'chart'],
   tools: ['Tools', () => vTools(), 'wrench'],
   blocklist: ['Blocklist', () => vBlocklist(), 'shield'],
@@ -153,6 +155,7 @@ const NAV = [
   ['Overview', [['Overview', 'home', 'dashboard', '', 1]]],
   ['Outreach', [
     ['Find leads', 'search', 'find', ''],
+    ['Facebook Ads', 'megaphone', 'ads', ''],
     ['All leads', 'users', 'leads', '', 1],
     ['Starred', 'star', 'leads', 'f=starred'],
   ]],

@@ -99,3 +99,8 @@ Closed places are filtered out at every step: map listings flagged closed (OpenS
 
 ### No-website-only searches
 With "Looking for: No site", the finder has an "Only keep businesses with no website" option (on by default). Each result is checked, and any that turn out to have a website are removed and remembered, so they aren't re-added by later "No site" searches.
+
+### Facebook Ads
+The Facebook Ads page searches Meta's Ad Library and lists each ad with its start date, how long it has run, photos or video, the advertiser's site, and the product link (tracking parameters removed). Filter by brand, start date, run length, photo/video, and whether the ad links to a real website or only to Facebook/Instagram. "Add to leads" saves the advertiser with its site and product link in the notes.
+
+Meta's own Ad Library API only returns political ads in the US, so this uses SearchAPI.io. Add the secret `SEARCHAPI_KEY` in Cloudflare (free key, 100 requests, no card), then redeploy.

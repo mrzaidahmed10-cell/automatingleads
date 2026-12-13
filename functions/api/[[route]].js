@@ -3,6 +3,7 @@ import { findBusinesses } from '../../lib/osm.js';
 import { auditSite } from '../../lib/audit.js';
 import { verifySite } from '../../lib/verify.js';
 import { enrichContacts, rank } from '../../lib/enrich.js';
+import { searchAds } from '../../lib/ads.js';
 import { CATALOG, testSource, configuredMap, jinaFetch } from '../../lib/providers.js';
 import { cfg } from '../../lib/audit.js';
 import { draftEmail, draftReply, callScript, runAgent, testAI } from '../../lib/ai.js';
@@ -62,6 +63,9 @@ export async function onRequest({ request, env, params }) {
     if (a === 'state' && m === 'GET') return await state(env);
     if (a === 'discover' && m === 'POST') return await discover(env, body);
     if (a === 'discover-import' && m === 'POST') return await discoverImport(env, body);
+    if (a === 'ads-search' && m === 'POST') {
+      try { return json(await searchAds(env, body)); } catch (e) { return json({ error: e.message, needsKey: !!e.needsKey }, e.needsKey ? 400 : 502); }
+    }
     if (a === 'verify' && m === 'POST') return await verify(env, body);
     if (a === 'enrich' && m === 'POST') return await enrich(env, body);
     if (a === 'sources' && m === 'GET') {
