@@ -4,6 +4,8 @@ const AD = { list: [], next: '', total: 0, busy: false, err: '', needsKey: false
 const adf = () => Object.assign({ brand: '', from: '', to: '', days: '0', media: 'any', links: 'any', text: '' }, store.get('adf', {}));
 const adSetF = (k, v) => { store.set('adf', { ...adf(), [k]: v }); };
 const fmtDay = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Unknown');
+// A date input reports a value as soon as any year is typed (year "2" becomes 0002), so only years that make sense count as a filter.
+const goodDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= '2000-01-01' && v <= '2100-12-31' ? v : '');
 const httpUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 
 function vAds() {
@@ -57,11 +59,11 @@ A.adMore = async () => {
 };
 
 const adVisible = () => {
-  const f = adf(), days = Number(f.days) || 0, t = f.text.toLowerCase();
+  const f = adf(), days = Number(f.days) || 0, t = f.text.toLowerCase(), from = goodDay(f.from), to = goodDay(f.to);
   return AD.list.filter((a) =>
     (!f.brand || a.pageId === f.brand || a.page === f.brand) &&
-    (!f.from || (a.start && a.start >= f.from)) &&
-    (!f.to || (a.start && a.start <= f.to)) &&
+    (!from || (a.start && a.start >= from)) &&
+    (!to || (a.start && a.start <= to)) &&
     (!days || a.days >= days) &&
     (f.media === 'any' || (f.media === 'photo' && a.hasPhoto) || (f.media === 'video' && a.hasVideo) || (f.media === 'both' && a.hasPhoto && a.hasVideo)) &&
     (f.links === 'any' || (f.links === 'site' && a.kind === 'site') || (f.links === 'nosite' && a.kind !== 'site')) &&
@@ -94,6 +96,19 @@ function adCard(a, since) {
     </div></article>`;
 }
 
+const adActive = () => { const f = adf(); return ['brand', 'from', 'to', 'text'].some((k) => f[k]) || f.days !== '0' || f.media !== 'any' || f.links !== 'any'; };
+function adListHtml(vis) {
+  return `${vis.length ? `<div class="adgrid">${vis.map((a) => adCard(a, adSince())).join('')}</div>` : `<div class="card pad empty" style="margin-top:14px"><b>No ads match these filters</b><div class="hint">${AD.next ? 'Loosen a filter, or load more ads.' : 'Loosen a filter.'}</div></div>`}
+    <div style="text-align:center;margin:14px 0">${AD.next ? `<button class="btn" data-act="adMore" ${AD.busy ? 'disabled' : ''}>${AD.busy ? 'Loading…' : 'Load more ads'}</button>` : ''}</div>`;
+}
+// Earliest start seen per brand: "when they first started advertising" within what has been loaded.
+function adSince() {
+  const since = {};
+  AD.list.forEach((a) => { const k = a.pageId || a.page; if (a.start && (!since[k] || a.start < since[k])) since[k] = a.start; });
+  return since;
+}
+const adCountText = (n) => `<b>${n}</b> of ${AD.list.length} ads shown${AD.total ? ` · about ${AD.total.toLocaleString()} match this search` : ''}`;
+
 function renderAds() {
   const el = $('#adres'); if (!el) return;
   const go = $('#adGo'); if (go) go.disabled = AD.busy;
@@ -101,32 +116,35 @@ function renderAds() {
   if (!AD.searched) { el.innerHTML = `<div class="card pad empty" style="margin-top:14px"><b>Search to see ads</b><div class="hint">Try a service your target businesses sell. Ads that send people to Facebook or Instagram instead of a website usually belong to businesses with no site.</div></div>`; return; }
   if (AD.busy && !AD.list.length) { el.innerHTML = `<div class="card pad" style="margin-top:14px"><span class="spin"></span> Searching the Ad Library…</div>`; return; }
   const f = adf();
-  // Earliest start seen per brand: "when they first started advertising" within what has been loaded.
-  const since = {};
-  AD.list.forEach((a) => { const k = a.pageId || a.page; if (a.start && (!since[k] || a.start < since[k])) since[k] = a.start; });
   const brands = new Map();
   AD.list.forEach((a) => { const k = a.pageId || a.page; const b = brands.get(k) || { n: a.page || 'Unknown', c: 0 }; b.c++; brands.set(k, b); });
   const vis = adVisible();
   const sel = (k, v, t) => `<option value="${v}" ${String(f[k]) === String(v) ? 'selected' : ''}>${t}</option>`;
-  const active = ['brand', 'from', 'to', 'text'].some((k) => f[k]) || f.days !== '0' || f.media !== 'any' || f.links !== 'any';
+  const active = adActive();
   el.innerHTML = `
     <div class="card pad adfil" style="margin-top:14px">
       <div class="adfg">
         <div><label for="fB">Brand</label><select id="fB" data-change="adFilter" data-k="brand"><option value="">All brands (${brands.size})</option>${[...brands].sort((x, y) => y[1].c - x[1].c || x[1].n.localeCompare(y[1].n)).map(([k, b]) => `<option value="${esc(k)}" ${f.brand === k ? 'selected' : ''}>${esc(b.n)} (${b.c})</option>`).join('')}</select></div>
-        <div><label for="fFrom">Ad started after</label><input id="fFrom" type="date" value="${esc(f.from)}" data-change="adFilter" data-k="from"></div>
-        <div><label for="fTo">Ad started before</label><input id="fTo" type="date" value="${esc(f.to)}" data-change="adFilter" data-k="to"></div>
+        <div><label for="fFrom">Ad started after</label><input id="fFrom" type="date" min="2000-01-01" max="2100-12-31" value="${esc(f.from)}" data-change="adFilter" data-k="from"></div>
+        <div><label for="fTo">Ad started before</label><input id="fTo" type="date" min="2000-01-01" max="2100-12-31" value="${esc(f.to)}" data-change="adFilter" data-k="to"></div>
         <div><label for="fDays">Running for</label><select id="fDays" data-change="adFilter" data-k="days">${sel('days', '0', 'Any length')}${sel('days', '7', '7+ days')}${sel('days', '30', '30+ days')}${sel('days', '90', '90+ days')}${sel('days', '180', '180+ days')}</select></div>
         <div><label for="fMed">Has</label><select id="fMed" data-change="adFilter" data-k="media">${sel('media', 'any', 'Any media')}${sel('media', 'photo', 'Photo')}${sel('media', 'video', 'Video')}${sel('media', 'both', 'Photo and video')}</select></div>
         <div><label for="fLnk">Links to</label><select id="fLnk" data-change="adFilter" data-k="links">${sel('links', 'any', 'Anything')}${sel('links', 'site', 'Their own website')}${sel('links', 'nosite', 'No website (Facebook, Instagram, etc.)')}</select></div>
         <div><label for="fTxt">Search these results</label><input id="fTxt" type="search" value="${esc(f.text)}" placeholder="Brand, ad text, domain" data-change="adFilter" data-k="text"></div>
       </div>
-      <div class="adbar"><span class="hint"><b>${vis.length}</b> of ${AD.list.length} ads shown${AD.total ? ` · about ${AD.total.toLocaleString()} match this search` : ''}</span><span class="sp"></span>${active ? `<button class="btn s g" data-act="adReset">Clear filters</button>` : ''}</div>
+      <div class="adbar"><span class="hint" id="adcount">${adCountText(vis.length)}</span><span class="sp"></span><button class="btn s g" id="adclr" data-act="adReset" ${active ? '' : 'hidden'}>Clear filters</button></div>
     </div>
-    ${vis.length ? `<div class="adgrid">${vis.map((a) => adCard(a, since)).join('')}</div>` : `<div class="card pad empty" style="margin-top:14px"><b>No ads match these filters</b><div class="hint">${AD.next ? 'Loosen a filter, or load more ads.' : 'Loosen a filter.'}</div></div>`}
-    <div style="text-align:center;margin:14px 0">${AD.next ? `<button class="btn" data-act="adMore" ${AD.busy ? 'disabled' : ''}>${AD.busy ? 'Loading…' : 'Load more ads'}</button>` : ''}</div>`;
+    <div id="adlist">${adListHtml(vis)}</div>`;
 }
 
-C.adFilter = (t) => { adSetF(t.dataset.k, t.value); const keep = t.id === 'fTxt'; renderAds(); if (keep) { const e = $('#fTxt'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } } };
+C.adFilter = (t) => {
+  adSetF(t.dataset.k, t.value);
+  if (['from', 'to', 'text'].includes(t.dataset.k)) { // refresh only the results so the field being typed in is left alone
+    const vis = adVisible(), l = $('#adlist'), c = $('#adcount');
+    if (l && c) { l.innerHTML = adListHtml(vis); c.innerHTML = adCountText(vis.length); const x = $('#adclr'); if (x) x.hidden = !adActive(); return; }
+  }
+  renderAds();
+};
 A.adReset = () => { store.set('adf', {}); renderAds(); };
 A.adCopy = async (b) => {
   const a = AD.list.find((x) => x.id === b.dataset.id); if (!a || !a.link) return;
